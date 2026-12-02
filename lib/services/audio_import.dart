@@ -14,27 +14,32 @@ import 'background_task.dart';
 /// 由兩處共用:會議清單的「上傳音檔」按鈕,以及從其他 App 分享進來的音檔
 /// (見 [IncomingFile])。失敗時丟出例外,由呼叫端顯示訊息。
 ///
-/// 取 WidgetRef 而非 Ref:兩個呼叫端都在 widget 內(清單頁與 HomeShell)。
-Future<String> importAudioFile(WidgetRef ref, String path) async {
-  final progress = ref.read(uploadProgressProvider.notifier);
+/// 取 [ProviderContainer] 而非 WidgetRef:上傳要好幾分鐘,期間呼叫端的畫面可能
+/// 已被換掉(曾因 deep link 整個首頁變成 Page Not Found)。WidgetRef 在 widget
+/// 卸載後一用就丟 StateError —— 檔案傳完、server 也轉好了,使用者卻看到「匯入失敗」。
+/// container 跟整個 App 同生命週期,呼叫端用
+/// `ProviderScope.containerOf(context, listen: false)` 取得。
+Future<String> importAudioFile(ProviderContainer container, String path) async {
+  final progress = container.read(uploadProgressProvider.notifier);
   progress.begin();
   try {
     // 整段包在 background task 內:上傳大檔可能數分鐘,期間 App 若離開前景
     // 會被 iOS 暫停,上傳就中斷(實測一小時的檔案上傳到一半即中止)。
-    return await BackgroundTask.run(() => _importAudioFile(ref, path));
+    return await BackgroundTask.run(() => _importAudioFile(container, path));
   } finally {
     progress.reset();
   }
 }
 
-Future<String> _importAudioFile(WidgetRef ref, String path) async {
-  final backend = ref.read(backendProvider);
-  final config = ref.read(transcriptionConfigProvider);
-  final progress = ref.read(uploadProgressProvider.notifier);
+Future<String> _importAudioFile(
+    ProviderContainer container, String path) async {
+  final backend = container.read(backendProvider);
+  final config = container.read(transcriptionConfigProvider);
+  final progress = container.read(uploadProgressProvider.notifier);
 
   final meeting = await backend.createMeeting(title: titleFromPath(path));
 
-  final store = ref.read(localRecordingStoreProvider);
+  final store = container.read(localRecordingStoreProvider);
 
   // 1) 先把檔案複製到本機 —— iOS 選檔回傳的是 security-scoped 路徑,
   //    上傳大檔耗時數分鐘後可能已失去存取權。
@@ -68,7 +73,7 @@ Future<String> _importAudioFile(WidgetRef ref, String path) async {
     }
   }
 
-  ref.invalidate(meetingsListProvider);
+  container.invalidate(meetingsListProvider);
   return meeting.id;
 }
 

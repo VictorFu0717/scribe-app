@@ -33,7 +33,7 @@ class MeetingsListScreen extends ConsumerWidget {
                 IconButton(
                   tooltip: '上傳音檔',
                   icon: const Icon(Icons.upload_file_outlined),
-                  onPressed: () => _importAudio(context, ref),
+                  onPressed: () => _importAudio(context),
                 ),
                 const SizedBox(width: 4),
               ],
@@ -77,7 +77,10 @@ class MeetingsListScreen extends ConsumerWidget {
   }
 
   /// 匯入手機上現有的音檔 → 建會議 → 上傳給 server 背景轉錄 → 進詳情頁(會輪詢)。
-  Future<void> _importAudio(BuildContext context, WidgetRef ref) async {
+  Future<void> _importAudio(BuildContext context) async {
+    // 匯入不能用本畫面的 ref:上傳要好幾分鐘,期間畫面若被換掉,ref 一用就丟例外。
+    // 趁現在畫面還在時取好 container(見 importAudioFile)。
+    final container = ProviderScope.containerOf(context, listen: false);
     String? path;
     try {
       // Android 走自寫的 SAF 選檔(file_selector_android 會把整檔讀進記憶體,
@@ -98,7 +101,7 @@ class MeetingsListScreen extends ConsumerWidget {
     }
     try {
       // 與「從其他 App 分享進來的音檔」共用同一套匯入流程。
-      final meetingId = await importAudioFile(ref, path);
+      final meetingId = await importAudioFile(container, path);
       if (context.mounted) {
         Navigator.of(context).pop(); // 關閉上傳中對話框
         context.push(Routes.meeting(meetingId));

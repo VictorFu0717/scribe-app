@@ -54,9 +54,11 @@ class _HomeShellState extends ConsumerState<HomeShell>
     if (path == null || !mounted) return;
 
     _importing = true;
-    // 先取好 navigator / router / messenger,結束時不依賴本 widget 還在:
+    // 先取好 container / navigator / router / messenger,結束時不依賴本 widget 還在:
     // 上傳要好幾分鐘,期間首頁若被換掉(曾因 deep link 變成 Page Not Found),
     // 用 `mounted` 判斷就永遠不會關掉進度視窗 —— server 早已完成,畫面卻一直卡著。
+    // 匯入本身也不能用本 widget 的 ref(卸載後一用就丟例外),見 importAudioFile。
+    final container = ProviderScope.containerOf(context, listen: false);
     final navigator = Navigator.of(context, rootNavigator: true);
     final router = GoRouter.of(context);
     final messenger = ScaffoldMessenger.of(context);
@@ -66,7 +68,7 @@ class _HomeShellState extends ConsumerState<HomeShell>
       builder: (_) => const UploadProgressDialog(title: '正在匯入分享的音檔…'),
     );
     try {
-      final meetingId = await importAudioFile(ref, path);
+      final meetingId = await importAudioFile(container, path);
       if (navigator.mounted) navigator.pop(); // 關閉「處理中」
       router.push(Routes.meeting(meetingId));
     } catch (e) {
