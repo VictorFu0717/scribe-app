@@ -54,6 +54,12 @@ class _HomeShellState extends ConsumerState<HomeShell>
     if (path == null || !mounted) return;
 
     _importing = true;
+    // 先取好 navigator / router / messenger,結束時不依賴本 widget 還在:
+    // 上傳要好幾分鐘,期間首頁若被換掉(曾因 deep link 變成 Page Not Found),
+    // 用 `mounted` 判斷就永遠不會關掉進度視窗 —— server 早已完成,畫面卻一直卡著。
+    final navigator = Navigator.of(context, rootNavigator: true);
+    final router = GoRouter.of(context);
+    final messenger = ScaffoldMessenger.of(context);
     showDialog(
       context: context,
       barrierDismissible: false,
@@ -61,17 +67,13 @@ class _HomeShellState extends ConsumerState<HomeShell>
     );
     try {
       final meetingId = await importAudioFile(ref, path);
-      if (!mounted) return;
-      Navigator.of(context).pop(); // 關閉「處理中」
-      context.push(Routes.meeting(meetingId));
+      if (navigator.mounted) navigator.pop(); // 關閉「處理中」
+      router.push(Routes.meeting(meetingId));
     } catch (e) {
-      if (mounted) {
-        Navigator.of(context).pop();
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content:
-              Text(e is ApiException ? e.message : '匯入分享的音檔失敗:$e'),
-        ));
-      }
+      if (navigator.mounted) navigator.pop();
+      messenger.showSnackBar(SnackBar(
+        content: Text(e is ApiException ? e.message : '匯入分享的音檔失敗:$e'),
+      ));
     } finally {
       _importing = false;
     }

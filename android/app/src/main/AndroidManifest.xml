@@ -30,6 +30,12 @@
               android:name="io.flutter.embedding.android.NormalTheme"
               android:resource="@style/NormalTheme"
               />
+            <!-- 關閉 Flutter 的 deep link:本 App 沒有頁面連結,但 VIEW intent(LINE「開啟檔案」)
+                 的 content:// 網址會被當成路由丟給 go_router → 首頁變成 Page Not Found,
+                 匯入流程隨首頁一起被換掉,進度視窗就永遠關不掉。檔案改由 MainActivity 自行處理。 -->
+            <meta-data
+              android:name="flutter_deeplinking_enabled"
+              android:value="false" />
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
