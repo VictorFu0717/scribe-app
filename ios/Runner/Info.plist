@@ -47,6 +47,9 @@
 	<!-- 關閉 Flutter deep link:「用本 App 開啟」的 file:// 網址否則會被當成路由 → Page Not Found(同 Android)。 -->
 	<key>FlutterDeepLinkingEnabled</key>
 	<false/>
+	<!-- 出口合規:只用到系統內建的加密(Keychain 等),不必每次上傳 TestFlight 都在網頁上回答一次。 -->
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>LSSupportsOpeningDocumentsInPlace</key>
