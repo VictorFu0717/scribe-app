@@ -8,6 +8,7 @@ import '../../providers/translation_models_controller.dart';
 import '../../services/on_device_translator.dart';
 import '../../widgets/language_picker.dart';
 import '../../widgets/speaker_count_picker.dart';
+import 'server_address_field.dart';
 import 'storage_cleanup_screen.dart';
 
 class SettingsScreen extends ConsumerStatefulWidget {
@@ -18,25 +19,6 @@ class SettingsScreen extends ConsumerStatefulWidget {
 }
 
 class _SettingsScreenState extends ConsumerState<SettingsScreen> {
-  late final TextEditingController _urlCtrl;
-
-  @override
-  void initState() {
-    super.initState();
-    // 在 initState 讀(ref 有效);不可用 late-field 初始化,否則 Mock 模式下
-    // 欄位不顯示、_urlCtrl 從未存取,會延遲到 dispose 才初始化而 ref 已失效。
-    _urlCtrl = TextEditingController(text: ref.read(settingsProvider).baseUrl);
-  }
-
-  @override
-  void dispose() {
-    _urlCtrl.dispose();
-    super.dispose();
-  }
-
-  void _toast(String msg) =>
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
-
   @override
   Widget build(BuildContext context) {
     final settings = ref.watch(settingsProvider);
@@ -62,30 +44,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               value: !settings.requireLogin,
               onChanged: (v) => notifier.setRequireLogin(!v),
             ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-              child: TextField(
-                controller: _urlCtrl,
-                keyboardType: TextInputType.url,
-                autocorrect: false,
-                decoration: InputDecoration(
-                  labelText: 'Server 位址',
-                  hintText: 'http://192.168.x.x:8005',
-                  prefixIcon: const Icon(Icons.dns_outlined),
-                  suffixIcon: IconButton(
-                    tooltip: '儲存',
-                    icon: const Icon(Icons.check),
-                    onPressed: () {
-                      notifier.setBaseUrl(_urlCtrl.text);
-                      _toast('已更新 Server 位址');
-                    },
-                  ),
-                ),
-                onSubmitted: (_) {
-                  notifier.setBaseUrl(_urlCtrl.text);
-                  _toast('已更新 Server 位址');
-                },
-              ),
+            const Padding(
+              padding: EdgeInsets.fromLTRB(16, 4, 16, 8),
+              child: ServerAddressField(),
             ),
             _note('App 只連這一個位址;逐字稿、摘要、AI 助理都由 server 內部處理'
                 '(不直連任何模型服務)。'),

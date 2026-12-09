@@ -99,7 +99,7 @@ class SettingsController extends Notifier<Settings> {
   Settings build() {
     final p = _prefs;
     return Settings(
-      baseUrl: p.getString(_kBaseUrl) ?? AppConfig.defaultApiBaseUrl,
+      baseUrl: _savedBaseUrl(p) ?? AppConfig.defaultApiBaseUrl,
       useMock: p.getBool(_kUseMock) ?? AppConfig.defaultUseMock,
       diarization: p.getBool(_kDiarization) ?? false,
       speakerCount:
@@ -110,6 +110,12 @@ class SettingsController extends Notifier<Settings> {
       translationSource: p.getString(_kTranslationSource) ?? 'zh',
       translationTarget: p.getString(_kTranslationTarget) ?? 'en',
     );
+  }
+
+  /// 使用者存過的 server 位址;存的是舊版預設位址時視同沒存(見 [AppConfig])。
+  static String? _savedBaseUrl(SharedPreferences p) {
+    final saved = p.getString(_kBaseUrl);
+    return saved == AppConfig.legacyDefaultApiBaseUrl ? null : saved;
   }
 
   Future<void> setBaseUrl(String url) async {
