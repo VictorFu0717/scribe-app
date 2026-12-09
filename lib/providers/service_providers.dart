@@ -12,6 +12,7 @@ import '../services/http_backend.dart';
 import '../services/mock_backend.dart';
 import '../services/speaker_name_store.dart';
 import '../services/transcript_edit_store.dart';
+import 'auth_controller.dart';
 import 'settings_controller.dart';
 
 final tokenStorageProvider = Provider<TokenStorage>((ref) => TokenStorage());
@@ -26,6 +27,9 @@ final backendProvider = Provider<Backend>((ref) {
     backend = HttpBackend(
       baseUrl: settings.baseUrl,
       tokenStorage: ref.watch(tokenStorageProvider),
+      // 用 read 而非 watch:auth 依賴 backend,這裡只在收到 401 的當下取用。
+      onUnauthorized: () =>
+          ref.read(authControllerProvider.notifier).sessionExpired(),
     );
   }
   ref.onDispose(backend.dispose);

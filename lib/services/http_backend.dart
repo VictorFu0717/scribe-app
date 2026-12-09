@@ -26,13 +26,27 @@ class HttpBackend implements Backend {
     required String baseUrl,
     required TokenStorage tokenStorage,
     http.Client? client,
+    void Function()? onUnauthorized,
   })  : _base = _normalize(baseUrl),
         _tokenStorage = tokenStorage,
-        _client = client ?? http.Client();
+        _client = client ?? http.Client(),
+        _onUnauthorized = onUnauthorized;
 
   final Uri _base;
   final TokenStorage _tokenStorage;
   final http.Client _client;
+
+  /// server 回 401(憑證過期或失效)時通知,由上層登出。
+  ///
+  /// 只靠 App 端的到期計時器不夠:手機休眠時計時器會延後,server 也可能因換金鑰
+  /// 而提早作廢憑證 —— 以 server 的判定為準。
+  final void Function()? _onUnauthorized;
+
+  /// 所有非 2xx 回應都經過這裡轉成 [ApiException],順便攔下 401。
+  ApiException _error(int status, String body) {
+    if (status == 401) _onUnauthorized?.call();
+    return ApiException.fromResponse(status, body);
+  }
 
   static Uri _normalize(String baseUrl) {
     var b = baseUrl.trim();
@@ -66,8 +80,7 @@ class HttpBackend implements Backend {
     };
   }
 
-  Never _throw(http.Response r) =>
-      throw ApiException.fromResponse(r.statusCode, r.body);
+  Never _throw(http.Response r) => throw _error(r.statusCode, r.body);
 
   dynamic _decode(http.Response r) {
     if (r.statusCode < 200 || r.statusCode >= 300) _throw(r);
@@ -492,7 +505,7 @@ class HttpBackend implements Backend {
       final resp = await _client.send(req);
       if (resp.statusCode < 200 || resp.statusCode >= 300) {
         final text = await resp.stream.bytesToString();
-        throw ApiException.fromResponse(resp.statusCode, text);
+        throw _error(resp.statusCode, text);
       }
       return parseSse(resp.stream);
     } on ApiException {

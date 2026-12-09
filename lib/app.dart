@@ -4,13 +4,37 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'core/config/app_config.dart';
 import 'core/theme/app_theme.dart';
+import 'providers/auth_controller.dart';
 import 'routing/app_router.dart';
 
-class MeetingAssistantApp extends ConsumerWidget {
+class MeetingAssistantApp extends ConsumerStatefulWidget {
   const MeetingAssistantApp({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<MeetingAssistantApp> createState() =>
+      _MeetingAssistantAppState();
+}
+
+class _MeetingAssistantAppState extends ConsumerState<MeetingAssistantApp> {
+  late final AppLifecycleListener _lifecycle;
+
+  @override
+  void initState() {
+    super.initState();
+    // 回到前景時檢查憑證是否已過期:手機休眠期間到期計時器不會走。
+    _lifecycle = AppLifecycleListener(
+      onResume: () => ref.read(authControllerProvider.notifier).checkExpiry(),
+    );
+  }
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final router = ref.watch(routerProvider);
     return MaterialApp.router(
       title: AppConfig.appName,
