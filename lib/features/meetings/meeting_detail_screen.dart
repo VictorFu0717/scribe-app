@@ -20,6 +20,7 @@ import '../../providers/upload_progress_controller.dart';
 import '../../services/on_device_translator.dart';
 import '../../widgets/language_picker.dart';
 import '../../widgets/meeting_tags_row.dart';
+import '../../widgets/meeting_title_button.dart';
 import '../../services/audio_convert.dart';
 import '../../services/background_task.dart';
 import '../../services/speaker_name_store.dart';
@@ -87,11 +88,10 @@ class _MeetingDetailScreenState extends ConsumerState<MeetingDetailScreen> {
       length: 3,
       child: Scaffold(
         appBar: AppBar(
-          title: Text(
-            meetingAsync.maybeWhen(
-                data: (m) => m.title, orElse: () => '會議'),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
+          // 點標題可以改名(錄完、轉成逐字稿之後也能改)
+          title: meetingAsync.maybeWhen(
+            data: (m) => MeetingTitleButton(meeting: m),
+            orElse: () => const Text('會議'),
           ),
           actions: [
             _DeleteAction(
