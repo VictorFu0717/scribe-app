@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:meeting_assistant/app.dart';
 import 'package:meeting_assistant/core/storage/token_storage.dart';
+import 'package:meeting_assistant/features/home/home_shell.dart';
 import 'package:meeting_assistant/models/auth_token.dart';
 import 'package:meeting_assistant/providers/service_providers.dart';
 import 'package:meeting_assistant/providers/settings_controller.dart';
@@ -43,11 +44,11 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
     await tester.pump(const Duration(seconds: 1));
 
-    NavigationBar nav() =>
-        tester.widget<NavigationBar>(find.byType(NavigationBar));
+    GlassTabBar nav() => tester.widget<GlassTabBar>(find.byType(GlassTabBar));
 
     // 有底部導覽,預設在「會議記錄」。
-    expect(find.byType(NavigationBar), findsOneWidget);
+    expect(find.byType(GlassTabBar), findsOneWidget);
+    expect(find.byTooltip('開始錄音'), findsOneWidget, reason: '哪個分頁都能一按就錄');
     expect(nav().selectedIndex, 0);
     expect(find.text('AI 助理'), findsWidgets);
 

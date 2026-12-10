@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/network/api_exception.dart';
+import '../../core/theme/glass.dart';
 import '../../core/utils/formatters.dart';
 import '../../models/meeting.dart';
 import '../../models/transcript_segment.dart';
@@ -37,8 +38,15 @@ import '../assistant/assistant_screen.dart';
 import '../summary/summary_view.dart';
 
 class MeetingDetailScreen extends ConsumerStatefulWidget {
-  const MeetingDetailScreen({super.key, required this.meetingId});
+  const MeetingDetailScreen({
+    super.key,
+    required this.meetingId,
+    this.initialTab = MeetingTab.transcript,
+  });
   final String meetingId;
+
+  /// 一進來顯示哪個分頁。
+  final MeetingTab initialTab;
 
   @override
   ConsumerState<MeetingDetailScreen> createState() =>
@@ -85,45 +93,79 @@ class _MeetingDetailScreenState extends ConsumerState<MeetingDetailScreen> {
     meetingAsync.whenData((m) => _syncPolling(m.status));
 
     return DefaultTabController(
-      length: 3,
+      length: MeetingTab.values.length,
+      initialIndex: widget.initialTab.index,
       child: Scaffold(
-        appBar: AppBar(
-          // 點標題可以改名(錄完、轉成逐字稿之後也能改)
-          title: meetingAsync.maybeWhen(
-            data: (m) => MeetingTitleButton(meeting: m),
-            orElse: () => const Text('會議'),
-          ),
-          actions: [
-            _DeleteAction(
-              meetingId: meetingId,
-              title: meetingAsync.maybeWhen(
-                  data: (m) => m.title, orElse: () => '此會議'),
-            ),
-          ],
-          bottom: TabBar(
-            dividerColor: Colors.transparent,
-            labelColor: Theme.of(context).colorScheme.primary,
-            unselectedLabelColor: Theme.of(context).colorScheme.outline,
-            labelStyle:
-                const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
-            indicatorSize: TabBarIndicatorSize.label,
-            indicator: UnderlineTabIndicator(
-              borderRadius: BorderRadius.circular(3),
-              borderSide: BorderSide(
-                  width: 3, color: Theme.of(context).colorScheme.primary),
-            ),
-            tabs: [
-              const Tab(text: '逐字稿'),
-              const Tab(text: '摘要'),
-              const Tab(text: '助理'),
+        body: SafeArea(
+          bottom: false,
+          child: Column(
+            children: [
+              _TopBar(meetingId: meetingId, meeting: meetingAsync.valueOrNull),
+              Expanded(
+                child: meetingAsync.when(
+                  loading: () =>
+                      const Center(child: CircularProgressIndicator()),
+                  error: (e, _) => Center(child: Text('載入失敗:$e')),
+                  data: (meeting) => _Body(meeting: meeting),
+                ),
+              ),
             ],
           ),
         ),
-        body: meetingAsync.when(
-          loading: () => const Center(child: CircularProgressIndicator()),
-          error: (e, _) => Center(child: Text('載入失敗:$e')),
-          data: (meeting) => _Body(meeting: meeting),
-        ),
+      ),
+    );
+  }
+}
+
+/// 詳情頁的三個分頁。首頁「最近一場」卡片的按鈕會直接開到指定分頁。
+enum MeetingTab {
+  transcript,
+  summary,
+  assistant;
+
+  static MeetingTab fromQuery(String? name) => MeetingTab.values
+      .firstWhere((t) => t.name == name, orElse: () => MeetingTab.transcript);
+}
+
+/// 上方:返回,右側是玻璃動作列(分享錄音、存到手機、刪除)。
+class _TopBar extends ConsumerWidget {
+  const _TopBar({required this.meetingId, required this.meeting});
+  final String meetingId;
+  final Meeting? meeting;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final m = meeting;
+    final localPath = ref.read(localRecordingStoreProvider).pathFor(meetingId);
+    // 只有手機錄下、沙盒裡實際存在的檔案才可分享(匯入的檔在 server、使用者本機已有)。
+    final canShareAudio =
+        m != null && localPath != null && File(localPath).existsSync();
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+      child: Row(
+        children: [
+          GlassIconButton(
+            icon: Icons.chevron_left_rounded,
+            tooltip: '返回',
+            onPressed: () => Navigator.of(context).maybePop(),
+          ),
+          const Spacer(),
+          GlassChrome(
+            padding: const EdgeInsets.symmetric(horizontal: 2),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (canShareAudio) ...[
+                  // Android 的分享選單沒有「儲存到檔案」,另給一個存到手機的按鈕。
+                  if (SaveToDevice.isSupported)
+                    _SaveAudioButton(meeting: m, audioPath: localPath),
+                  _ShareAudioButton(meeting: m, audioPath: localPath),
+                ],
+                _DeleteAction(meetingId: meetingId, title: m?.title ?? '此會議'),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -135,6 +177,7 @@ class _Body extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final scheme = Theme.of(context).colorScheme;
     final localPath = ref.read(localRecordingStoreProvider).pathFor(meeting.id);
     final backend = ref.read(backendProvider);
     final remoteUri = meeting.remoteAudioUrl != null
@@ -142,23 +185,45 @@ class _Body extends ConsumerWidget {
         : null;
     // 只有手機錄下、沙盒裡實際存在的檔案才可分享(匯入的檔在 server、使用者本機已有)。
     final canShareAudio = localPath != null && File(localPath).existsSync();
+    final meta = [
+      Formatters.dateTime(meeting.createdAt),
+      if (meeting.durationSec != null)
+        Formatters.durationSeconds(meeting.durationSec),
+    ].join(' · ');
 
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+          padding: const EdgeInsets.fromLTRB(20, 12, 16, 0),
           child: Row(
             children: [
-              Icon(Icons.calendar_today,
-                  size: 14, color: Theme.of(context).colorScheme.outline),
-              const SizedBox(width: 6),
-              Text(Formatters.dateTime(meeting.createdAt),
-                  style: TextStyle(
-                      color: Theme.of(context).colorScheme.outline,
-                      fontSize: 13)),
-              const Spacer(),
-              _StatusChip(status: meeting.status),
+              Expanded(
+                child: Text(meta,
+                    style: TextStyle(
+                        color: scheme.onSurfaceVariant,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w500)),
+              ),
+              // 就緒是常態,不必標;處理中或失敗才顯示
+              if (meeting.status != MeetingStatus.ready)
+                _StatusChip(status: meeting.status),
             ],
+          ),
+        ),
+        // 點標題可以改名(錄完、轉成逐字稿之後也能改)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: DefaultTextStyle.merge(
+              style: const TextStyle(
+                  fontSize: 26,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: -0.4,
+                  height: 1.3),
+              child: MeetingTitleButton(meeting: meeting),
+            ),
           ),
         ),
         // 標籤(選填)。存在 server —— 助理問答時會先用標籤挑出候選會議再找答案,
@@ -169,48 +234,49 @@ class _Body extends ConsumerWidget {
             meeting: meeting, audioPath: canShareAudio ? localPath : null),
         if (localPath != null || remoteUri != null)
           Padding(
-            padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
-            child: Row(
-              children: [
-                Expanded(
-                  child: FutureBuilder<Map<String, String>>(
-                    future: backend.authHeaders(),
-                    builder: (context, snap) => AudioPlayerBar(
-                      meetingId: meeting.id,
-                      localPath: localPath,
-                      remoteUri: remoteUri,
-                      headers: snap.data,
-                    ),
-                  ),
+            padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
+            child: GlassCard(
+              padding: const EdgeInsets.fromLTRB(8, 4, 12, 4),
+              child: FutureBuilder<Map<String, String>>(
+                future: backend.authHeaders(),
+                builder: (context, snap) => AudioPlayerBar(
+                  meetingId: meeting.id,
+                  localPath: localPath,
+                  remoteUri: remoteUri,
+                  headers: snap.data,
                 ),
-                if (canShareAudio) ...[
-                  const SizedBox(width: 4),
-                  // Android 的分享選單沒有「儲存到檔案」,另給一個存到手機的按鈕。
-                  if (SaveToDevice.isSupported)
-                    _SaveAudioButton(meeting: meeting, audioPath: localPath),
-                  _ShareAudioButton(meeting: meeting, audioPath: localPath),
-                ],
-              ],
+              ),
             ),
-          ),
-        if (localPath == null && remoteUri == null)
+          )
+        else
           Padding(
-            padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+            padding: const EdgeInsets.fromLTRB(20, 2, 20, 0),
             child: Row(
               children: [
                 Icon(Icons.music_off_outlined,
-                    size: 14, color: Theme.of(context).colorScheme.outline),
+                    size: 14, color: scheme.onSurfaceVariant),
                 const SizedBox(width: 6),
                 Expanded(
                   child: Text('這場會議在本機沒有錄音檔可播放',
                       style: TextStyle(
-                          fontSize: 12,
-                          color: Theme.of(context).colorScheme.outline)),
+                          fontSize: 12, color: scheme.onSurfaceVariant)),
                 ),
               ],
             ),
           ),
-        const Divider(height: 1),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+          child: GlassChrome(
+            padding: const EdgeInsets.all(3),
+            child: const TabBar(
+              tabs: [
+                Tab(height: 36, text: '逐字稿'),
+                Tab(height: 36, text: '摘要'),
+                Tab(height: 36, text: '助理'),
+              ],
+            ),
+          ),
+        ),
         Expanded(
           child: TabBarView(
             children: [
@@ -290,6 +356,9 @@ class _TranscriptTab extends ConsumerWidget {
           onRefresh: () async => ref.invalidate(transcriptProvider(meeting.id)),
           child: TranscriptView(
             segments: segments,
+            // 底部留空給浮動的「問問這場會議」
+            padding: EdgeInsets.fromLTRB(
+                16, 16, 16, 96 + MediaQuery.paddingOf(context).bottom),
             emptyHint: '這場會議還沒有逐字稿',
             translations: translations,
             editedKeys: editedKeys,
@@ -322,27 +391,40 @@ class _TranscriptTab extends ConsumerWidget {
           ),
         );
         if (segments.isEmpty) return view;
-        return Column(
+        return Stack(
           children: [
-            _SyncBanner(meetingId: meeting.id),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
-              child: Row(
-                children: [
-                  // 每場會議自己的翻譯開關與語言(預設關閉)。
-                  Expanded(
-                      child: _MeetingTranslationControls(
-                          meetingId: meeting.id, pref: pref)),
-                  const SizedBox(width: 8),
-                  ExportButton(
-                    label: '匯出逐字稿 .txt',
-                    onExport: (origin) => _export(context, segments, origin,
-                        translations: translations, pref: pref),
+            Column(
+              children: [
+                _SyncBanner(meetingId: meeting.id),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+                  child: Row(
+                    children: [
+                      // 每場會議自己的翻譯開關與語言(預設關閉)。
+                      Expanded(
+                          child: _MeetingTranslationControls(
+                              meetingId: meeting.id, pref: pref)),
+                      const SizedBox(width: 8),
+                      ExportButton(
+                        label: '匯出逐字稿 .txt',
+                        onExport: (origin) => _export(context, segments, origin,
+                            translations: translations, pref: pref),
+                      ),
+                    ],
                   ),
-                ],
+                ),
+                Expanded(child: view),
+              ],
+            ),
+            Positioned(
+              left: 16,
+              right: 16,
+              bottom: 12 + MediaQuery.paddingOf(context).bottom,
+              child: _AskBar(
+                onTap: () => DefaultTabController.of(context)
+                    .animateTo(MeetingTab.assistant.index),
               ),
             ),
-            Expanded(child: view),
           ],
         );
       },
@@ -471,6 +553,42 @@ class _TranscriptTab extends ConsumerWidget {
             .showSnackBar(SnackBar(content: Text('匯出失敗:$e')));
       }
     }
+  }
+}
+
+/// 逐字稿上浮著的「問問這場會議…」:看到一半有疑問,不用切分頁就能問助理。
+class _AskBar extends StatelessWidget {
+  const _AskBar({required this.onTap});
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return GlassChrome(
+      radius: 27,
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          onTap: onTap,
+          child: SizedBox(
+            height: 54,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              child: Row(
+                children: [
+                  Icon(Icons.auto_awesome_rounded,
+                      size: 20, color: scheme.primary),
+                  const SizedBox(width: 10),
+                  Text('問問這場會議…',
+                      style: TextStyle(
+                          fontSize: 15, color: scheme.onSurfaceVariant)),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }
 

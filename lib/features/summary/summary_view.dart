@@ -85,12 +85,14 @@ class SummaryView extends ConsumerWidget {
   }
 
   List<Widget> _structured(BuildContext context, MeetingSummary s) {
+    // 全部用同一個主色:靠圖示與標題區分段落,不靠五種顏色
+    final accent = Theme.of(context).colorScheme.primary;
     return [
       if (s.overview.isNotEmpty)
         _Section(
           icon: Icons.notes_rounded,
           title: '會議摘要',
-          color: const Color(0xFF6366F1),
+          color: accent,
           child: Text(s.overview,
               style: const TextStyle(fontSize: 15, height: 1.65)),
         ),
@@ -98,21 +100,21 @@ class SummaryView extends ConsumerWidget {
         _Section(
           icon: Icons.lightbulb_outline_rounded,
           title: '討論重點',
-          color: const Color(0xFFF59E0B),
-          child: _BulletList(items: s.keyPoints, color: const Color(0xFFF59E0B)),
+          color: accent,
+          child: _BulletList(items: s.keyPoints, color: accent),
         ),
       if (s.decisions.isNotEmpty)
         _Section(
           icon: Icons.gavel_rounded,
           title: '決議事項',
-          color: const Color(0xFF10B981),
-          child: _BulletList(items: s.decisions, color: const Color(0xFF10B981)),
+          color: accent,
+          child: _BulletList(items: s.decisions, color: accent),
         ),
       if (s.actionItems.isNotEmpty)
         _Section(
           icon: Icons.checklist_rtl_rounded,
           title: '待辦事項',
-          color: const Color(0xFF3B82F6),
+          color: accent,
           child: Column(
             children:
                 s.actionItems.map((a) => _ActionItemTile(item: a)).toList(),
@@ -122,8 +124,8 @@ class SummaryView extends ConsumerWidget {
         _Section(
           icon: Icons.event_repeat_rounded,
           title: '後續追蹤',
-          color: const Color(0xFFEC4899),
-          child: _BulletList(items: s.followUps, color: const Color(0xFFEC4899)),
+          color: accent,
+          child: _BulletList(items: s.followUps, color: accent),
         ),
     ];
   }

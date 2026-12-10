@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/theme/app_style.dart';
+import '../../core/theme/glass.dart';
 import '../../providers/assistant_controller.dart';
 import '../../widgets/chat_bubble.dart';
 
@@ -149,19 +150,16 @@ class _InputBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Container(
-      decoration: BoxDecoration(
-        color: scheme.surface,
-        border: Border(top: BorderSide(color: scheme.outlineVariant)),
-      ),
-      // 由 Scaffold(resizeToAvoidBottomInset,預設 true)負責把輸入列頂到鍵盤上方;
-      // 這裡只補底部安全區(Home indicator)。不可再加 viewInsets.bottom,否則鍵盤
-      // 高度被重複計算 → 嵌入(會議內)助理分頁可用高度較小時就 bottom overflow。
-      child: SafeArea(
-        top: false,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+    // 由 Scaffold(resizeToAvoidBottomInset,預設 true)負責把輸入列頂到鍵盤上方;
+    // 這裡只補底部安全區(Home indicator)。不可再加 viewInsets.bottom,否則鍵盤
+    // 高度被重複計算 → 嵌入(會議內)助理分頁可用高度較小時就 bottom overflow。
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(12, 6, 12, 8),
+        child: GlassChrome(
+          radius: 26,
+          padding: const EdgeInsets.fromLTRB(6, 4, 4, 4),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
@@ -173,14 +171,18 @@ class _InputBar extends StatelessWidget {
                   textInputAction: TextInputAction.newline,
                   decoration: InputDecoration(
                     hintText: hintText,
+                    filled: false,
+                    border: InputBorder.none,
+                    enabledBorder: InputBorder.none,
+                    focusedBorder: InputBorder.none,
                     contentPadding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 10,
+                      horizontal: 14,
+                      vertical: 12,
                     ),
                   ),
                 ),
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: 4),
               _SendButton(streaming: streaming, onSend: onSend, onStop: onStop),
             ],
           ),
@@ -202,27 +204,20 @@ class _SendButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        gradient: AppGradients.brand,
-        boxShadow: AppShadows.glow(
-          AppGradients.brand.colors.last,
-          strength: 0.3,
-        ),
-      ),
-      child: Material(
-        color: Colors.transparent,
-        shape: const CircleBorder(),
-        child: InkWell(
-          customBorder: const CircleBorder(),
-          onTap: streaming ? onStop : onSend,
-          child: Padding(
-            padding: const EdgeInsets.all(12),
-            child: Icon(
-              streaming ? Icons.stop_rounded : Icons.arrow_upward_rounded,
-              color: Colors.white,
-            ),
+    final scheme = Theme.of(context).colorScheme;
+    return Material(
+      color: scheme.primary,
+      shape: const CircleBorder(),
+      child: InkWell(
+        customBorder: const CircleBorder(),
+        onTap: streaming ? onStop : onSend,
+        child: SizedBox(
+          width: 44,
+          height: 44,
+          child: Icon(
+            streaming ? Icons.stop_rounded : Icons.arrow_upward_rounded,
+            color: scheme.onPrimary,
+            semanticLabel: streaming ? '停止' : '送出',
           ),
         ),
       ),

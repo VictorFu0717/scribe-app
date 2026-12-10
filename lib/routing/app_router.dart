@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../core/theme/glass.dart';
 import '../features/auth/login_screen.dart';
 import '../features/auth/register_screen.dart';
 import '../features/auth/splash_screen.dart';
@@ -19,7 +20,9 @@ class Routes {
   static const meetings = '/';
   static const record = '/record';
   static const settings = '/settings';
-  static String meeting(String id) => '/meeting/$id';
+  /// 會議詳情;[tab] 指定一進去就顯示哪個分頁(首頁「最近一場」卡片的按鈕用)。
+  static String meeting(String id, {MeetingTab? tab}) =>
+      tab == null ? '/meeting/$id' : '/meeting/$id?tab=${tab.name}';
 }
 
 final routerProvider = Provider<GoRouter>((ref) {
@@ -53,24 +56,34 @@ final routerProvider = Provider<GoRouter>((ref) {
     routes: [
       GoRoute(
           path: Routes.splash,
-          builder: (_, _) => const SplashScreen()),
+          builder: (_, _) => const AmbientBackground(child: SplashScreen())),
       GoRoute(
-          path: Routes.login, builder: (_, _) => const LoginScreen()),
+          path: Routes.login,
+          builder: (_, _) => const AmbientBackground(child: LoginScreen())),
       GoRoute(
-          path: Routes.register, builder: (_, _) => const RegisterScreen()),
+          path: Routes.register,
+          builder: (_, _) =>
+              const AmbientBackground(child: RegisterScreen())),
       GoRoute(
-          path: Routes.meetings, builder: (_, _) => const HomeShell()),
+          path: Routes.meetings,
+          builder: (_, _) => const AmbientBackground(child: HomeShell())),
       GoRoute(
           path: Routes.record,
-          builder: (_, _) => const RecordingScreen()),
+          builder: (_, _) =>
+              const AmbientBackground(child: RecordingScreen())),
       // /settings 仍保留:未登入時可從登入頁進入(登入後則是分頁)。
       GoRoute(
           path: Routes.settings,
-          builder: (_, _) => const SettingsScreen()),
+          builder: (_, _) =>
+              const AmbientBackground(child: SettingsScreen())),
       GoRoute(
         path: '/meeting/:id',
-        builder: (_, state) =>
-            MeetingDetailScreen(meetingId: state.pathParameters['id']!),
+        builder: (_, state) => AmbientBackground(
+          child: MeetingDetailScreen(
+            meetingId: state.pathParameters['id']!,
+            initialTab: MeetingTab.fromQuery(state.uri.queryParameters['tab']),
+          ),
+        ),
       ),
     ],
   );

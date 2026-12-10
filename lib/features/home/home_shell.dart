@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/network/api_exception.dart';
+import '../../core/theme/glass.dart';
 import '../../routing/app_router.dart';
 import '../../services/audio_import.dart';
 import '../../services/incoming_file.dart';
@@ -84,6 +85,8 @@ class _HomeShellState extends ConsumerState<HomeShell>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      // 內容延伸到浮動分頁列底下;各頁的 MediaQuery 底部 padding 會含分頁列高度
+      extendBody: true,
       body: IndexedStack(
         index: _index,
         children: const [
@@ -93,26 +96,163 @@ class _HomeShellState extends ConsumerState<HomeShell>
           SettingsScreen(),
         ],
       ),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _index,
-        onDestinationSelected: (i) => setState(() => _index = i),
-        destinations: const [
-          NavigationDestination(
-            icon: Icon(Icons.description_outlined),
-            selectedIcon: Icon(Icons.description),
-            label: '會議記錄',
+      bottomNavigationBar: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+          child: Row(
+            children: [
+              Expanded(
+                child: GlassTabBar(
+                  selectedIndex: _index,
+                  onSelected: (i) => setState(() => _index = i),
+                  items: const [
+                    GlassTabItem(
+                      icon: Icons.description_outlined,
+                      selectedIcon: Icons.description,
+                      label: '會議記錄',
+                    ),
+                    GlassTabItem(
+                      icon: Icons.auto_awesome_outlined,
+                      selectedIcon: Icons.auto_awesome,
+                      label: 'AI 助理',
+                    ),
+                    GlassTabItem(
+                      icon: Icons.settings_outlined,
+                      selectedIcon: Icons.settings,
+                      label: '設定',
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 12),
+              // 錄音鈕獨立在分頁列旁,哪個分頁都能一按就錄
+              _RecordButton(onTap: () => context.push(Routes.record)),
+            ],
           ),
-          NavigationDestination(
-            icon: Icon(Icons.auto_awesome_outlined),
-            selectedIcon: Icon(Icons.auto_awesome),
-            label: 'AI 助理',
+        ),
+      ),
+    );
+  }
+}
+
+/// 分頁列的一個項目。
+class GlassTabItem {
+  const GlassTabItem({
+    required this.icon,
+    required this.selectedIcon,
+    required this.label,
+  });
+  final IconData icon;
+  final IconData selectedIcon;
+  final String label;
+}
+
+/// 浮動的玻璃分頁列(iOS 26 風格):整條是模糊玻璃,選中的項目墊一層主色淡底。
+class GlassTabBar extends StatelessWidget {
+  const GlassTabBar({
+    super.key,
+    required this.selectedIndex,
+    required this.onSelected,
+    required this.items,
+  });
+
+  final int selectedIndex;
+  final ValueChanged<int> onSelected;
+  final List<GlassTabItem> items;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final glass = Glass.of(context);
+    return GlassChrome(
+      padding: const EdgeInsets.all(4),
+      child: SizedBox(
+        height: 54,
+        child: Row(
+          children: [
+            for (var i = 0; i < items.length; i++)
+              Expanded(
+                child: Semantics(
+                  selected: i == selectedIndex,
+                  child: Material(
+                    color: i == selectedIndex
+                        ? glass.accentTint
+                        : Colors.transparent,
+                    shape: const StadiumBorder(),
+                    child: InkWell(
+                      customBorder: const StadiumBorder(),
+                      onTap: () => onSelected(i),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(
+                            i == selectedIndex
+                                ? items[i].selectedIcon
+                                : items[i].icon,
+                            size: 23,
+                            color: i == selectedIndex
+                                ? scheme.primary
+                                : scheme.onSurfaceVariant,
+                          ),
+                          const SizedBox(height: 1),
+                          Text(
+                            items[i].label,
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: i == selectedIndex
+                                  ? FontWeight.w600
+                                  : FontWeight.w500,
+                              color: i == selectedIndex
+                                  ? scheme.primary
+                                  : scheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _RecordButton extends StatelessWidget {
+  const _RecordButton({required this.onTap});
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final red = Glass.of(context).record;
+    return Tooltip(
+      message: '開始錄音',
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          boxShadow: [
+            BoxShadow(
+                color: red.withValues(alpha: 0.32),
+                blurRadius: 20,
+                offset: const Offset(0, 6)),
+          ],
+        ),
+        child: Material(
+          color: red,
+          shape: const CircleBorder(),
+          child: InkWell(
+            customBorder: const CircleBorder(),
+            onTap: onTap,
+            child: const SizedBox(
+              width: 62,
+              height: 62,
+              child: Icon(Icons.mic_rounded, color: Colors.white, size: 28),
+            ),
           ),
-          NavigationDestination(
-            icon: Icon(Icons.settings_outlined),
-            selectedIcon: Icon(Icons.settings),
-            label: '設定',
-          ),
-        ],
+        ),
       ),
     );
   }

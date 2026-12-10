@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../core/theme/glass.dart';
 import '../models/meeting_diagram.dart';
 import '../services/image_saver.dart';
 import 'diagram_view.dart';
@@ -139,7 +140,7 @@ class _DiagramCardState extends State<DiagramCard> {
 void openDiagramFullScreen(BuildContext context, MeetingDiagram diagram) {
   Navigator.of(context).push(MaterialPageRoute(
     fullscreenDialog: true,
-    builder: (_) => _DiagramFullScreen(diagram: diagram),
+    builder: (_) => AmbientBackground(child: _DiagramFullScreen(diagram: diagram)),
   ));
 }
 

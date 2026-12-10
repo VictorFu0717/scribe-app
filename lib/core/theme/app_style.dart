@@ -1,94 +1,61 @@
 import 'package:flutter/material.dart';
 
-/// 設計系統:品牌漸層、陰影、間距、圓角等視覺 token。
+import 'glass.dart';
+
+/// 設計系統:圓角、間距等視覺 token。顏色與玻璃材質見 [Glass]。
 class AppStyle {
   AppStyle._();
 
   // ── 圓角 ──
   static const double rSm = 12;
-  static const double rMd = 18;
-  static const double rLg = 24;
-  static const double rXl = 32;
+  static const double rMd = 16;
+  static const double rLg = 22;
+  static const double rXl = 28;
 
   // ── 間距 ──
   static const double gap = 16;
+
+  /// 主色(淺色模式)。深色模式用較亮的 [accentDark],實際取用請走 colorScheme.primary。
+  static const accent = Color(0xFF4B49C8);
+  static const accentDark = Color(0xFF9E9CFF);
 }
 
-/// 品牌漸層。
+/// 漸層。
+///
+/// 改版後整個 App 只用單一主色、不再用彩色漸層(那是「AI 生成感」的主因)。
+/// 這裡保留給少數裝飾性元素,兩端是同色系的深淺,看起來接近實色。
 class AppGradients {
   AppGradients._();
 
-  /// 主要品牌漸層(靛藍 → 紫)。
+  /// 主色。
   static const brand = LinearGradient(
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
-    colors: [Color(0xFF6366F1), Color(0xFF8B5CF6)],
+    colors: [Color(0xFF5654D6), Color(0xFF4B49C8)],
   );
 
-  /// 錄音(暖紅)。
+  /// 錄音紅(實色)。
   static const record = LinearGradient(
-    begin: Alignment.topLeft,
-    end: Alignment.bottomRight,
-    colors: [Color(0xFFFB7185), Color(0xFFEF4444)],
+    colors: [Color(0xFFE5262B), Color(0xFFE5262B)],
   );
 
-  /// 強調(青 → 藍),用於摘要/AI 元素。
-  static const accent = LinearGradient(
-    begin: Alignment.topLeft,
-    end: Alignment.bottomRight,
-    colors: [Color(0xFF22D3EE), Color(0xFF3B82F6)],
-  );
-
-  /// 依字串挑一組柔和漸層(給會議頭像上色)。
-  static LinearGradient forSeed(String seed) {
-    final palettes = <List<Color>>[
-      [Color(0xFF6366F1), Color(0xFF8B5CF6)], // 靛紫
-      [Color(0xFF06B6D4), Color(0xFF3B82F6)], // 青藍
-      [Color(0xFFF59E0B), Color(0xFFEF4444)], // 橙紅
-      [Color(0xFF10B981), Color(0xFF06B6D4)], // 綠青
-      [Color(0xFFEC4899), Color(0xFF8B5CF6)], // 粉紫
-      [Color(0xFF14B8A6), Color(0xFF6366F1)], // 藍綠
-    ];
-    var h = 0;
-    for (final c in seed.codeUnits) {
-      h = (h * 31 + c) & 0x7fffffff;
-    }
-    final p = palettes[h % palettes.length];
-    return LinearGradient(
-      begin: Alignment.topLeft,
-      end: Alignment.bottomRight,
-      colors: p,
-    );
-  }
+  /// 強調(AI 元素)—— 與主色相同,不再另用一組青藍色。
+  static const accent = brand;
 }
 
-/// 柔和陰影(淺色模式用;深色模式改用細邊框)。
+/// 陰影。
 class AppShadows {
   AppShadows._();
 
-  static List<BoxShadow> soft(BuildContext context) {
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    if (dark) return const [];
-    return [
-      BoxShadow(
-        color: const Color(0xFF6366F1).withValues(alpha: 0.06),
-        blurRadius: 24,
-        offset: const Offset(0, 10),
-      ),
-      BoxShadow(
-        color: Colors.black.withValues(alpha: 0.04),
-        blurRadius: 6,
-        offset: const Offset(0, 2),
-      ),
-    ];
-  }
+  /// 卡片的柔和陰影(與玻璃卡片一致)。
+  static List<BoxShadow> soft(BuildContext context) => Glass.of(context).cardShadow;
 
-  static List<BoxShadow> glow(Color color, {double strength = 0.4}) => [
+  /// 主要按鈕下的淡淡色光。
+  static List<BoxShadow> glow(Color color, {double strength = 0.3}) => [
         BoxShadow(
-          color: color.withValues(alpha: strength),
-          blurRadius: 28,
-          spreadRadius: 2,
-          offset: const Offset(0, 8),
+          color: color.withValues(alpha: strength * 0.8),
+          blurRadius: 20,
+          offset: const Offset(0, 6),
         ),
       ];
 }

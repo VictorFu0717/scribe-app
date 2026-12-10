@@ -40,7 +40,7 @@ void main() {
     expect(find.byTooltip('上傳音檔'), findsOneWidget);
 
     // 進錄音頁仍正常(不再有整檔上傳模式選擇器)。
-    await tester.tap(find.text('開始錄音'));
+    await tester.tap(find.byTooltip('開始錄音'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
     expect(find.text('點擊開始錄音'), findsOneWidget);

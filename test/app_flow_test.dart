@@ -51,7 +51,9 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
 
     // 進到會議清單,顯示種子資料。
-    expect(find.text('開始錄音'), findsOneWidget);
+    expect(find.byTooltip('開始錄音'), findsOneWidget); // 分頁列旁的紅色錄音鈕
     expect(find.text('產品週會 — 第 27 週'), findsOneWidget);
+    // 首頁「最近一場」卡片會再抓那場的摘要,等它載完
+    await tester.pump(const Duration(seconds: 1));
   });
 }

@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/network/api_exception.dart';
 import '../../core/theme/app_style.dart';
+import '../../core/theme/glass.dart';
 import '../../core/utils/formatters.dart';
 import '../../providers/hotwords_controller.dart';
 import '../../providers/recording_controller.dart';
@@ -23,7 +24,6 @@ import '../../widgets/language_picker.dart';
 import '../../widgets/upload_progress_dialog.dart';
 import '../../widgets/level_meter.dart';
 import '../../widgets/recording_orb.dart';
-import '../../widgets/soft_card.dart';
 import '../../widgets/speaker_count_picker.dart';
 import '../../widgets/tag_editor_row.dart';
 import '../../widgets/transcript_view.dart';
@@ -172,46 +172,50 @@ class _RecordingScreenState extends ConsumerState<RecordingScreen> {
               padding: const EdgeInsets.all(20),
               child: Column(
                 children: [
-                  SoftCard(
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-                    child: TextField(
-                      controller: _titleCtrl,
-                      decoration: const InputDecoration(
-                        labelText: '會議標題',
-                        prefixIcon: Icon(Icons.title_rounded),
-                        filled: false,
-                        border: InputBorder.none,
-                        enabledBorder: InputBorder.none,
-                        focusedBorder: InputBorder.none,
-                      ),
+                  // 標題、標籤、本場熱詞收在同一張玻璃卡片裡
+                  GlassCard(
+                    radius: 24,
+                    padding: const EdgeInsets.fromLTRB(16, 2, 12, 10),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        TextField(
+                          controller: _titleCtrl,
+                          style: const TextStyle(
+                              fontSize: 17, fontWeight: FontWeight.w600),
+                          decoration: const InputDecoration(
+                            labelText: '會議標題',
+                            filled: false,
+                            border: InputBorder.none,
+                            enabledBorder: InputBorder.none,
+                            focusedBorder: InputBorder.none,
+                            contentPadding: EdgeInsets.symmetric(vertical: 8),
+                          ),
+                        ),
+                        const Divider(height: 12),
+                        // 標籤(選填)。助理問答時會先用標籤挑出候選會議,再從中找答案。
+                        TagEditorRow(
+                          tags: _tags,
+                          onChanged: (t) => setState(() => _tags = t),
+                        ),
+                        const SizedBox(height: 8),
+                        // 本場熱詞(選填):這場專屬的專有名詞,辨識會聽得更準。
+                        TagEditorRow(
+                          tags: _hotwords,
+                          onChanged: (h) => setState(() => _hotwords = h),
+                          emptyLabel: '加本場熱詞(專案代號、與會者)',
+                          addLabel: '熱詞',
+                          icon: Icons.spellcheck_rounded,
+                          pick: (ctx, existing) => showHotwordPicker(ctx,
+                              existing: existing,
+                              alsoApplied:
+                                  ref.read(userHotwordsProvider).valueOrNull ??
+                                      const []),
+                        ),
+                        const _GeneralHotwordsNote(),
+                      ],
                     ),
                   ),
-                  const SizedBox(height: 8),
-                  // 標籤(選填)。助理問答時會先用標籤挑出候選會議,再從中找答案。
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 4),
-                    child: TagEditorRow(
-                      tags: _tags,
-                      onChanged: (t) => setState(() => _tags = t),
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  // 本場熱詞(選填):這場專屬的專有名詞,辨識會聽得更準。
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 4),
-                    child: TagEditorRow(
-                      tags: _hotwords,
-                      onChanged: (h) => setState(() => _hotwords = h),
-                      emptyLabel: '加本場熱詞(專案代號、與會者)',
-                      addLabel: '熱詞',
-                      icon: Icons.spellcheck_rounded,
-                      pick: (ctx, existing) => showHotwordPicker(ctx,
-                          existing: existing,
-                          alsoApplied: ref.read(userHotwordsProvider).valueOrNull ??
-                              const []),
-                    ),
-                  ),
-                  const _GeneralHotwordsNote(),
                   const SizedBox(height: 14),
                   _ModeChips(settings: settings),
                   const Spacer(),
@@ -734,7 +738,7 @@ class _GeneralHotwordsNote extends ConsumerWidget {
           textStyle: const TextStyle(fontSize: 12),
         ),
         onPressed: () => Navigator.of(context).push(
-            MaterialPageRoute(builder: (_) => const HotwordsScreen())),
+            glassPageRoute((_) => const HotwordsScreen())),
         child: Text(n == 0 ? '設定通用熱詞(每場都會套用) ›' : '另外會套用 $n 個通用熱詞 ›'),
       ),
     );
