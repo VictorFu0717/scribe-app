@@ -167,6 +167,7 @@ class HttpBackend implements Backend {
   Future<Meeting> createMeeting({
     required String title,
     List<String>? tags,
+    List<String>? hotwords,
   }) {
     return _guard(() async {
       final r = await _client.post(
@@ -174,8 +175,9 @@ class HttpBackend implements Backend {
         headers: await _headers(),
         body: jsonEncode({
           'title': title,
-          // 空清單就不帶 —— 讓 payload 與「沒選標籤」時完全一致。
+          // 空清單就不帶 —— 讓 payload 與「沒選標籤 / 熱詞」時完全一致。
           if (tags != null && tags.isNotEmpty) 'tags': tags,
+          if (hotwords != null && hotwords.isNotEmpty) 'hotwords': hotwords,
         }),
       );
       return Meeting.fromJson(_decode(r) as Map<String, dynamic>);
@@ -187,6 +189,7 @@ class HttpBackend implements Backend {
     String id, {
     String? title,
     List<String>? tags,
+    List<String>? hotwords,
   }) {
     return _guard(() async {
       final r = await _client.patch(
@@ -197,11 +200,38 @@ class HttpBackend implements Backend {
         body: jsonEncode({
           if (title != null) 'title': title,
           if (tags != null) 'tags': tags,
+          if (hotwords != null) 'hotwords': hotwords,
         }),
       );
       return Meeting.fromJson(_decode(r) as Map<String, dynamic>);
     });
   }
+
+  @override
+  Future<List<String>> getMyHotwords() {
+    return _guard(() async {
+      final r = await _client.get(_uri('/auth/me'), headers: await _headers());
+      return _hotwordsOf(_decode(r));
+    });
+  }
+
+  @override
+  Future<List<String>> setMyHotwords(List<String> hotwords) {
+    return _guard(() async {
+      final r = await _client.put(
+        _uri('/auth/me/hotwords'),
+        headers: await _headers(),
+        body: jsonEncode({'hotwords': hotwords}),
+      );
+      return _hotwordsOf(_decode(r));
+    });
+  }
+
+  static List<String> _hotwordsOf(dynamic json) =>
+      ((json is Map ? json['hotwords'] : null) as List?)
+          ?.whereType<String>()
+          .toList() ??
+      const [];
 
   @override
   Future<List<MeetingTag>> listTags() {

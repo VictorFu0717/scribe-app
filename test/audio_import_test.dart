@@ -23,6 +23,7 @@ class _SlowUploadBackend extends MockBackend {
   Future<Meeting> createMeeting({
     required String title,
     List<String>? tags,
+    List<String>? hotwords,
   }) async =>
       Meeting(id: 'm_imp', title: title, createdAt: DateTime(2026, 12, 2));
 

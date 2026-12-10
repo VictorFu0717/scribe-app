@@ -133,23 +133,33 @@ abstract class Backend {
   // ── Meetings CRUD ──
   Future<List<Meeting>> listMeetings();
   Future<Meeting> getMeeting(String id);
-  /// 建立會議。[tags] 選填 —— server 的 `POST /meetings` 直接接受標籤,
-  /// 所以錄音前就選好的標籤不必等建立完再 PATCH 一次。
+  /// 建立會議。[tags]、[hotwords] 選填 —— server 的 `POST /meetings` 直接接受,
+  /// 所以錄音前就選好的不必等建立完再 PATCH 一次。
+  ///
+  /// 本場熱詞一定要在這裡帶:即時轉錄在開始錄音時就讀熱詞,之後再改對這場無效。
   Future<Meeting> createMeeting({
     required String title,
     List<String>? tags,
+    List<String>? hotwords,
   });
   Future<void> deleteMeeting(String id);
 
-  /// 更新會議的標題 / 標籤(對應 `PATCH /meetings/{id}`)。
+  /// 更新會議的標題 / 標籤 / 本場熱詞(對應 `PATCH /meetings/{id}`)。
   ///
-  /// PATCH 語意:沒帶的欄位不動。[tags] 傳空陣列 = 清空標籤;傳 null = 不動。
-  /// 標籤是**整組覆寫**,不是新增。
+  /// PATCH 語意:沒帶的欄位不動。[tags]、[hotwords] 傳空陣列 = 清空;傳 null = 不動。
+  /// 標籤與熱詞都是**整組覆寫**,不是新增。
   Future<Meeting> updateMeeting(
     String id, {
     String? title,
     List<String>? tags,
+    List<String>? hotwords,
   });
+
+  /// 使用者的通用熱詞(對應 `GET /auth/me` 的 `hotwords`)。
+  Future<List<String>> getMyHotwords();
+
+  /// 整組覆寫通用熱詞(對應 `PUT /auth/me/hotwords`),回傳 server 整理後的結果。
+  Future<List<String>> setMyHotwords(List<String> hotwords);
 
   /// 這個使用者用過的所有標籤 + 各自的會議數(對應 `GET /meetings/tags`)。
   ///

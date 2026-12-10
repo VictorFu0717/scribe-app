@@ -56,6 +56,7 @@ class Meeting {
     this.remoteAudioUrl,
     this.localAudioPath,
     this.tags = const [],
+    this.hotwords = const [],
   });
 
   final String id;
@@ -77,6 +78,11 @@ class Meeting {
   /// 所以標籤下得準,回答就準。
   final List<String> tags;
 
+  /// 本場熱詞:這場會議專屬的專有名詞(專案代號、與會者)。
+  ///
+  /// server 會與使用者的通用熱詞合併後送給辨識模型,見 `services/hotwords.dart`。
+  final List<String> hotwords;
+
   Duration? get duration =>
       durationSec == null ? null : Duration(seconds: durationSec!);
 
@@ -88,6 +94,7 @@ class Meeting {
     String? remoteAudioUrl,
     String? localAudioPath,
     List<String>? tags,
+    List<String>? hotwords,
   }) {
     return Meeting(
       id: id,
@@ -99,6 +106,7 @@ class Meeting {
       remoteAudioUrl: remoteAudioUrl ?? this.remoteAudioUrl,
       localAudioPath: localAudioPath ?? this.localAudioPath,
       tags: tags ?? this.tags,
+      hotwords: hotwords ?? this.hotwords,
     );
   }
 
@@ -117,6 +125,11 @@ class Meeting {
               .where((t) => t.isNotEmpty)
               .toList() ??
           const [],
+      hotwords: (json['hotwords'] as List?)
+              ?.whereType<String>()
+              .where((t) => t.isNotEmpty)
+              .toList() ??
+          const [],
     );
   }
 
@@ -129,5 +142,6 @@ class Meeting {
         'has_summary': hasSummary,
         if (remoteAudioUrl != null) 'audio_url': remoteAudioUrl,
         'tags': tags,
+        'hotwords': hotwords,
       };
 }

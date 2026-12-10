@@ -9,6 +9,7 @@ import '../models/transcript_segment.dart';
 import '../models/transcription_config.dart';
 import '../core/network/api_exception.dart';
 import 'backend.dart';
+import 'hotwords.dart';
 
 /// 記憶體內 mock 後端 —— 無 server 也能 demo 完整流程。
 /// 正式接後端時在設定頁關閉 mock(或 `--dart-define=USE_MOCK=false`)。
@@ -128,6 +129,7 @@ class MockBackend implements Backend {
   Future<Meeting> createMeeting({
     required String title,
     List<String>? tags,
+    List<String>? hotwords,
   }) {
     final m = Meeting(
       id: _nextId(),
@@ -135,6 +137,7 @@ class MockBackend implements Backend {
       createdAt: DateTime.now(),
       status: MeetingStatus.recording,
       tags: tags == null ? const [] : _normTags(tags),
+      hotwords: hotwords == null ? const [] : normalizeHotwords(hotwords),
     );
     _meetings[m.id] = m;
     _transcripts[m.id] = [];
@@ -146,6 +149,7 @@ class MockBackend implements Backend {
     String id, {
     String? title,
     List<String>? tags,
+    List<String>? hotwords,
   }) {
     final m = _meetings[id];
     if (m == null) throw StateError('not found');
@@ -153,9 +157,21 @@ class MockBackend implements Backend {
     final updated = m.copyWith(
       title: title,
       tags: tags == null ? null : _normTags(tags),
+      hotwords: hotwords == null ? null : normalizeHotwords(hotwords),
     );
     _meetings[id] = updated;
     return _delay(updated, 150);
+  }
+
+  List<String> _myHotwords = const [];
+
+  @override
+  Future<List<String>> getMyHotwords() => _delay(_myHotwords);
+
+  @override
+  Future<List<String>> setMyHotwords(List<String> hotwords) {
+    _myHotwords = normalizeHotwords(hotwords);
+    return _delay(_myHotwords, 150);
   }
 
   @override

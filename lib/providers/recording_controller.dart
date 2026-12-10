@@ -162,11 +162,12 @@ class RecordingController extends Notifier<RecordingState> {
 
   /// 開始一場新錄音。回傳建立的 meetingId(失敗回 null)。
   ///
-  /// [tags] 選填,直接在建立會議時帶上去 —— server 的 POST /meetings 支援,
-  /// 不必等建立完再 PATCH 一次。
+  /// [tags]、[hotwords](本場熱詞)選填,直接在建立會議時帶上去 —— server 的
+  /// POST /meetings 支援。熱詞尤其要這時候帶:即時轉錄一開始就讀熱詞,之後再改無效。
   Future<String?> start({
     required String title,
     List<String> tags = const [],
+    List<String> hotwords = const [],
   }) async {
     if (state.isActive) return state.meetingId;
     final backend = ref.read(backendProvider);
@@ -214,7 +215,8 @@ class RecordingController extends Notifier<RecordingState> {
       // Android:啟動麥克風型前景服務,讓鎖屏/背景能持續錄音(iOS 為 no-op)。
       await RecordingForegroundService.start(title: title);
 
-      final meeting = await backend.createMeeting(title: title, tags: tags);
+      final meeting = await backend.createMeeting(
+          title: title, tags: tags, hotwords: hotwords);
 
       // 開 WS 連線並訂閱即時逐字稿(手機錄音一律即時串流)。
       {

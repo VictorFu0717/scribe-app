@@ -3,11 +3,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/config/app_config.dart';
 import '../../providers/auth_controller.dart';
+import '../../providers/hotwords_controller.dart';
 import '../../providers/settings_controller.dart';
 import '../../providers/translation_models_controller.dart';
 import '../../services/on_device_translator.dart';
 import '../../widgets/language_picker.dart';
 import '../../widgets/speaker_count_picker.dart';
+import 'hotwords_screen.dart';
 import 'server_address_field.dart';
 import 'storage_cleanup_screen.dart';
 
@@ -75,6 +77,21 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   : '${settings.speakerCount} 人'),
               trailing: const Icon(Icons.chevron_right),
               onTap: () => _pickSpeakerCount(notifier, settings),
+            ),
+          // 熱詞跟著帳號存在 server;登入前(從登入頁進設定)讀不到,不顯示
+          if (ref.watch(authControllerProvider).status ==
+              AuthStatus.authenticated)
+            ListTile(
+              leading: const Icon(Icons.spellcheck_rounded),
+              title: const Text('熱詞(專有名詞)'),
+              subtitle: Text(ref.watch(userHotwordsProvider).maybeWhen(
+                  data: (w) => w.isEmpty
+                      ? '讓辨識認得部門簡稱、人名、產品名稱'
+                      : '已設定 ${w.length} 個,每場會議都會套用',
+                  orElse: () => '讓辨識認得部門簡稱、人名、產品名稱')),
+              trailing: const Icon(Icons.chevron_right_rounded),
+              onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute(builder: (_) => const HotwordsScreen())),
             ),
 
           const Divider(),

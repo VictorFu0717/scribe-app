@@ -5,7 +5,7 @@ import '../providers/meetings_controller.dart';
 import '../services/backend.dart';
 
 /// 標籤編輯列(純呈現)。狀態由呼叫端持有 —— 錄音頁存在本機等開始錄音才送出,
-/// 會議詳情頁則直接寫回 server。
+/// 會議詳情頁則直接寫回 server。熱詞也用這一列,換掉圖示、文字與挑選面板即可。
 ///
 /// [onChanged] 收到的一律是**整組**標籤,不是差異 —— server 的 PATCH 語意就是
 /// 整組覆寫,兩邊對齊才不會出現「移除一個卻把別的清掉」。
@@ -16,6 +16,9 @@ class TagEditorRow extends StatelessWidget {
     required this.onChanged,
     this.busy = false,
     this.emptyLabel = '加標籤(讓助理更準)',
+    this.addLabel = '標籤',
+    this.icon = Icons.sell_outlined,
+    this.pick = _pickTag,
   });
 
   final List<String> tags;
@@ -27,6 +30,16 @@ class TagEditorRow extends StatelessWidget {
   /// 還沒有任何標籤時,新增鈕上的文字。
   final String emptyLabel;
 
+  /// 已有標籤時,新增鈕上的文字。
+  final String addLabel;
+
+  /// 列首的小圖示。
+  final IconData icon;
+
+  /// 按新增鈕時開啟的挑選面板,回傳要加上的(可以一次多個);取消回 null。
+  final Future<List<String>?> Function(
+      BuildContext context, List<String> existing) pick;
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
@@ -35,7 +48,7 @@ class TagEditorRow extends StatelessWidget {
       children: [
         Padding(
           padding: const EdgeInsets.only(top: 6),
-          child: Icon(Icons.sell_outlined, size: 14, color: scheme.outline),
+          child: Icon(icon, size: 14, color: scheme.outline),
         ),
         const SizedBox(width: 6),
         Expanded(
@@ -54,18 +67,21 @@ class TagEditorRow extends StatelessWidget {
                 ),
               _AddTagChip(
                 // 沒有標籤時把用途說清楚,否則沒人知道這顆按鈕在做什麼。
-                label: tags.isEmpty ? emptyLabel : '標籤',
+                label: tags.isEmpty ? emptyLabel : addLabel,
                 onTap: busy
                     ? null
                     : () async {
-                        final picked = await showTagPicker(context, existing: tags);
-                        final tag = picked?.trim();
-                        if (tag == null || tag.isEmpty) return;
+                        final picked = await pick(context, tags);
                         // 已經有了就不必再送一次(server 也會去重)。
-                        if (tags.any((t) => t.toLowerCase() == tag.toLowerCase())) {
-                          return;
-                        }
-                        onChanged([...tags, tag]);
+                        final seen = {for (final t in tags) t.toLowerCase()};
+                        final added = [
+                          for (final p in picked ?? const <String>[])
+                            if (p.trim().isNotEmpty &&
+                                seen.add(p.trim().toLowerCase()))
+                              p.trim(),
+                        ];
+                        if (added.isEmpty) return;
+                        onChanged([...tags, ...added]);
                       },
               ),
               if (busy)
@@ -82,6 +98,12 @@ class TagEditorRow extends StatelessWidget {
       ],
     );
   }
+}
+
+Future<List<String>?> _pickTag(
+    BuildContext context, List<String> existing) async {
+  final tag = await showTagPicker(context, existing: existing);
+  return tag == null ? null : [tag];
 }
 
 /// 開啟標籤挑選面板。回傳選/輸入的標籤;取消回 null。

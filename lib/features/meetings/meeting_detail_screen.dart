@@ -16,13 +16,13 @@ import '../../providers/transcript_translation_controller.dart';
 import '../../providers/speaker_names_controller.dart';
 import '../../providers/transcript_edits_controller.dart';
 import '../../providers/transcript_sync_controller.dart';
-import '../../providers/upload_progress_controller.dart';
 import '../../services/on_device_translator.dart';
 import '../../widgets/language_picker.dart';
+import '../../widgets/meeting_hotwords_row.dart';
 import '../../widgets/meeting_tags_row.dart';
 import '../../widgets/meeting_title_button.dart';
 import '../../services/audio_convert.dart';
-import '../../services/background_task.dart';
+import '../../services/retranscribe.dart';
 import '../../services/speaker_name_store.dart';
 import '../../services/transcript_edit_store.dart';
 import '../../services/save_to_device.dart';
@@ -164,6 +164,9 @@ class _Body extends ConsumerWidget {
         // 標籤(選填)。存在 server —— 助理問答時會先用標籤挑出候選會議再找答案,
         // 所以這個一定要回流到 server,不能像文字修訂那樣只留本機。
         MeetingTagsRow(meeting: meeting),
+        // 本場熱詞:錄完才補的,要重新轉錄這場才會套用(需要手機上的錄音檔)。
+        MeetingHotwordsRow(
+            meeting: meeting, audioPath: canShareAudio ? localPath : null),
         if (localPath != null || remoteUri != null)
           Padding(
             padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
@@ -725,25 +728,16 @@ class _RetranscribeViewState extends ConsumerState<_RetranscribeView> {
 
   Future<void> _retranscribe() async {
     setState(() => _busy = true);
-    final progress = ref.read(uploadProgressProvider.notifier);
-    progress.begin(UploadPhase.uploading);
     showDialog(
       context: context,
       barrierDismissible: false,
       builder: (_) => const UploadProgressDialog(),
     );
     try {
-      await BackgroundTask.run(() => ref.read(backendProvider).uploadAudio(
-            widget.meeting.id,
-            widget.audioPath,
-            config: ref.read(transcriptionConfigProvider),
-            onProgress: progress.onBytes,
-          ));
+      await retranscribe(ProviderScope.containerOf(context, listen: false),
+          widget.meeting.id, widget.audioPath);
       if (!mounted) return;
       Navigator.of(context).pop(); // 關閉進度對話框
-      // 重新拉狀態與逐字稿(server 會轉為處理中,詳情頁本身會輪詢)。
-      ref.invalidate(meetingProvider(widget.meeting.id));
-      ref.invalidate(rawTranscriptProvider(widget.meeting.id));
     } catch (e) {
       if (mounted) {
         Navigator.of(context).pop();
@@ -752,7 +746,6 @@ class _RetranscribeViewState extends ConsumerState<_RetranscribeView> {
                 Text(e is ApiException ? e.message : '重新轉錄失敗:$e')));
       }
     } finally {
-      progress.reset();
       if (mounted) setState(() => _busy = false);
     }
   }

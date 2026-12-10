@@ -99,6 +99,31 @@ class SpeakerNameStore {
 
   Future<void> clear(String meetingId) => _prefs.remove(_key(meetingId));
 
+  /// 所有會議裡改過的說話者名字(去重,不分大小寫)。
+  ///
+  /// 給熱詞建議用 —— 人名正是辨識最容易聽錯、最需要熱詞的。沒改過的預設標籤
+  /// (「說話者 1」)不算。
+  List<String> allNames() {
+    const prefix = 'speaker_prefs.';
+    final seen = <String>{};
+    final out = <String>[];
+    for (final key in _prefs.getKeys()) {
+      if (!key.startsWith(prefix)) continue;
+      final prefs = prefsFor(key.substring(prefix.length));
+      for (final e in prefs.names.entries) {
+        final name = e.value.trim();
+        if (name.isEmpty || name == e.key || _defaultLabel.hasMatch(name)) {
+          continue;
+        }
+        if (seen.add(name.toLowerCase())) out.add(name);
+      }
+    }
+    return out;
+  }
+
+  static final _defaultLabel =
+      RegExp(r'^(說話者|speaker)[\s_]*\d+$', caseSensitive: false);
+
   Future<void> save(String meetingId, SpeakerPrefs prefs) {
     if (prefs.isEmpty) return _prefs.remove(_key(meetingId));
     return _prefs.setString(

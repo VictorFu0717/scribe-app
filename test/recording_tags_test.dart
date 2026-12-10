@@ -11,10 +11,11 @@ class _SpyBackend extends MockBackend {
   var calls = 0;
 
   @override
-  Future<Meeting> createMeeting({required String title, List<String>? tags}) {
+  Future<Meeting> createMeeting(
+      {required String title, List<String>? tags, List<String>? hotwords}) {
     calls++;
     this.tags = tags;
-    return super.createMeeting(title: title, tags: tags);
+    return super.createMeeting(title: title, tags: tags, hotwords: hotwords);
   }
 }
 

@@ -35,7 +35,7 @@ class _TitleBackend extends MockBackend {
 
   @override
   Future<Meeting> updateMeeting(String id,
-      {String? title, List<String>? tags}) async {
+      {String? title, List<String>? tags, List<String>? hotwords}) async {
     patched.add(title);
     if (fail) throw ApiException('網路連線失敗', statusCode: null);
     meeting = Meeting(id: id, title: title!, createdAt: meeting.createdAt);

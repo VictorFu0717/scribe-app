@@ -8,14 +8,17 @@ import 'package:go_router/go_router.dart';
 import '../../core/network/api_exception.dart';
 import '../../core/theme/app_style.dart';
 import '../../core/utils/formatters.dart';
+import '../../providers/hotwords_controller.dart';
 import '../../providers/recording_controller.dart';
 import '../../providers/service_providers.dart';
 import '../../providers/settings_controller.dart';
 import '../../providers/translation_models_controller.dart';
 import '../../providers/upload_progress_controller.dart';
 import '../../routing/app_router.dart';
+import '../settings/hotwords_screen.dart';
 import '../../services/background_task.dart';
 import '../../services/on_device_translator.dart';
+import '../../widgets/hotword_picker.dart';
 import '../../widgets/language_picker.dart';
 import '../../widgets/upload_progress_dialog.dart';
 import '../../widgets/level_meter.dart';
@@ -37,6 +40,9 @@ class _RecordingScreenState extends ConsumerState<RecordingScreen> {
   /// 什麼類型的會議,不必等錄完再回頭補。
   List<String> _tags = const [];
 
+  /// 本場熱詞:開始錄音時跟著建立會議送出(錄音中途再改對這場無效)。
+  List<String> _hotwords = const [];
+
   late final TextEditingController _titleCtrl =
       TextEditingController(text: '會議 ${Formatters.dateTime(DateTime.now())}');
 
@@ -51,7 +57,7 @@ class _RecordingScreenState extends ConsumerState<RecordingScreen> {
         _titleCtrl.text.trim().isEmpty ? '未命名會議' : _titleCtrl.text.trim();
     await ref
         .read(recordingControllerProvider.notifier)
-        .start(title: title, tags: _tags);
+        .start(title: title, tags: _tags, hotwords: _hotwords);
   }
 
   Future<void> _stop() async {
@@ -155,55 +161,83 @@ class _RecordingScreenState extends ConsumerState<RecordingScreen> {
   Widget _buildIdle(Settings settings, RecordingState state) {
     final scheme = Theme.of(context).colorScheme;
     final starting = state.phase == RecordingPhase.starting;
-    return Padding(
-      padding: const EdgeInsets.all(20),
-      child: Column(
-        children: [
-          SoftCard(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-            child: TextField(
-              controller: _titleCtrl,
-              decoration: const InputDecoration(
-                labelText: '會議標題',
-                prefixIcon: Icon(Icons.title_rounded),
-                filled: false,
-                border: InputBorder.none,
-                enabledBorder: InputBorder.none,
-                focusedBorder: InputBorder.none,
+    // 空間夠時照原本的排法(錄音鈕置中);螢幕矮或打開鍵盤輸入標題時改成可以捲動,
+    // 不會被擠出畫面。
+    return LayoutBuilder(
+      builder: (context, box) => SingleChildScrollView(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(minHeight: box.maxHeight),
+          child: IntrinsicHeight(
+            child: Padding(
+              padding: const EdgeInsets.all(20),
+              child: Column(
+                children: [
+                  SoftCard(
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+                    child: TextField(
+                      controller: _titleCtrl,
+                      decoration: const InputDecoration(
+                        labelText: '會議標題',
+                        prefixIcon: Icon(Icons.title_rounded),
+                        filled: false,
+                        border: InputBorder.none,
+                        enabledBorder: InputBorder.none,
+                        focusedBorder: InputBorder.none,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  // 標籤(選填)。助理問答時會先用標籤挑出候選會議,再從中找答案。
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    child: TagEditorRow(
+                      tags: _tags,
+                      onChanged: (t) => setState(() => _tags = t),
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  // 本場熱詞(選填):這場專屬的專有名詞,辨識會聽得更準。
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    child: TagEditorRow(
+                      tags: _hotwords,
+                      onChanged: (h) => setState(() => _hotwords = h),
+                      emptyLabel: '加本場熱詞(專案代號、與會者)',
+                      addLabel: '熱詞',
+                      icon: Icons.spellcheck_rounded,
+                      pick: (ctx, existing) => showHotwordPicker(ctx,
+                          existing: existing,
+                          alsoApplied: ref.read(userHotwordsProvider).valueOrNull ??
+                              const []),
+                    ),
+                  ),
+                  const _GeneralHotwordsNote(),
+                  const SizedBox(height: 14),
+                  _ModeChips(settings: settings),
+                  const Spacer(),
+                  RecordingOrb(
+                    recording: false,
+                    size: 104,
+                    onTap: starting ? null : _start,
+                  ),
+                  const SizedBox(height: 28),
+                  if (starting)
+                    const Text('準備中…')
+                  else
+                    Text('點擊開始錄音',
+                        style: TextStyle(
+                            color: scheme.onSurface,
+                            fontSize: 16,
+                            fontWeight: FontWeight.w600)),
+                  const SizedBox(height: 6),
+                  Text('即時逐字稿 · 邊錄邊出字',
+                      style: TextStyle(color: scheme.outline, fontSize: 13)),
+                  const Spacer(),
+                ],
               ),
             ),
           ),
-          const SizedBox(height: 8),
-          // 標籤(選填)。助理問答時會先用標籤挑出候選會議,再從中找答案。
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 4),
-            child: TagEditorRow(
-              tags: _tags,
-              onChanged: (t) => setState(() => _tags = t),
-            ),
-          ),
-          const SizedBox(height: 14),
-          _ModeChips(settings: settings),
-          const Spacer(),
-          RecordingOrb(
-            recording: false,
-            size: 104,
-            onTap: starting ? null : _start,
-          ),
-          const SizedBox(height: 28),
-          if (starting)
-            const Text('準備中…')
-          else
-            Text('點擊開始錄音',
-                style: TextStyle(
-                    color: scheme.onSurface,
-                    fontSize: 16,
-                    fontWeight: FontWeight.w600)),
-          const SizedBox(height: 6),
-          Text('即時逐字稿 · 邊錄邊出字',
-              style: TextStyle(color: scheme.outline, fontSize: 13)),
-          const Spacer(),
-        ],
+        ),
       ),
     );
   }
@@ -675,6 +709,33 @@ class _LinkWarningState extends ConsumerState<_LinkWarning> {
             child: const Text('重新連線', style: TextStyle(fontSize: 12)),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// 錄音前提醒:除了本場熱詞,還會一起套用幾個通用熱詞;點了可以去設定。
+class _GeneralHotwordsNote extends ConsumerWidget {
+  const _GeneralHotwordsNote();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final n = ref.watch(userHotwordsProvider).valueOrNull?.length;
+    if (n == null) return const SizedBox.shrink(); // 讀取中或讀不到就不提
+    final scheme = Theme.of(context).colorScheme;
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: TextButton(
+        style: TextButton.styleFrom(
+          minimumSize: Size.zero,
+          padding: const EdgeInsets.fromLTRB(24, 4, 8, 4),
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          foregroundColor: scheme.outline,
+          textStyle: const TextStyle(fontSize: 12),
+        ),
+        onPressed: () => Navigator.of(context).push(
+            MaterialPageRoute(builder: (_) => const HotwordsScreen())),
+        child: Text(n == 0 ? '設定通用熱詞(每場都會套用) ›' : '另外會套用 $n 個通用熱詞 ›'),
       ),
     );
   }

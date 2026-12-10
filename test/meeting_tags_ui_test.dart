@@ -37,9 +37,9 @@ class _RecordingBackend extends MockBackend {
 
   @override
   Future<Meeting> updateMeeting(String id,
-      {String? title, List<String>? tags}) {
+      {String? title, List<String>? tags, List<String>? hotwords}) {
     calls.add(tags);
-    return super.updateMeeting(id, title: title, tags: tags);
+    return super.updateMeeting(id, title: title, tags: tags, hotwords: hotwords);
   }
 }
 
